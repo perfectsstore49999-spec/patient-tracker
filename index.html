@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>บันทึกข้อมูลผู้ป่วยประจำวัน</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Prompt & Sarabun for crisp Thai legibility -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'Prompt', 'Inter', 'sans-serif'],
+                        heading: ['Prompt', 'Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Smooth scrolling and safe area support for mobile devices */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f4f9f9;
+        }
+        /* Hide number input spinners for cleaner mobile numeric entry */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-800 antialiased pb-24 min-h-screen flex flex-col">
+
+    <!-- Top App Header -->
+    <header class="bg-gradient-to-r from-teal-700 to-teal-600 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
+                    <!-- Medical Cross / Heartbeat Icon -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs text-teal-100 font-medium leading-tight">บันทึกสุขภาพผู้ป่วย</p>
+                    <button id="editPatientBtn" type="button" class="flex items-center gap-1.5 text-left group focus:outline-none">
+                        <h1 id="headerPatientName" class="font-heading font-semibold text-lg truncate leading-tight">คุณสมชาย ใจดี</h1>
+                        <svg class="w-4 h-4 text-teal-200 group-hover:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="syncBadge" class="text-xs bg-white/15 px-2.5 py-1 rounded-full flex items-center gap-1.5 shrink-0">
+                <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+                <span id="syncText">พร้อมใช้งาน</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-lg w-full mx-auto px-4 pt-4 flex-1">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: บันทึกค่า (RECORD)                                 -->
+        <!-- ========================================================= -->
+        <section id="tab-record" class="space-y-4">
+
+            <!-- Real-time Status Alert Banner -->
+            <div id="liveAlertBanner" class="rounded-2xl p-4 border transition-all duration-200 bg-emerald-50 border-emerald-200 text-emerald-900">
+                <div class="flex items-start gap-3">
+                    <div id="liveAlertIcon" class="mt-0.5 shrink-0 text-emerald-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h2 id="liveAlertTitle" class="font-heading font-semibold text-base">สถานะเบื้องต้น: ปกติ</h2>
+                        <p id="liveAlertDetail" class="text-sm mt-0.5 opacity-90">กรอกข้อมูลด้านล่างเพื่อประเมินสถานะเบื้องต้นแบบเรียลไทม์</p>
+                        <p class="text-[11px] mt-2 opacity-75 leading-snug">*เกณฑ์การแจ้งเตือนเป็นค่าอ้างอิงเบื้องต้นเท่านั้น ควรยึดตามคำแนะนำและเกณฑ์เฉพาะของแพทย์เจ้าของไข้</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Record Form -->
+            <form id="vitalsForm" class="space-y-4">
+
+                <!-- Date & Time Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <label for="recordDateTime" class="block font-heading font-semibold text-base text-slate-700 mb-2">
+                        วันและเวลาที่วัด
+                    </label>
+                    <input type="datetime-local" id="recordDateTime" required
+                        class="w-full px-3.5 py-3 text-base rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition">
+                </div>
+
+                <!-- Blood Pressure & Pulse Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-heading font-semibold text-base text-slate-700 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                            ความดันโลหิต & ชีพจร
+                        </h3>
+                        <span class="text-xs text-slate-400">mmHg / bpm</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label for="bpSys" class="block text-sm font-medium text-slate-600 mb-1">ตัวบน (SYS)</label>
+                            <input type="number" id="bpSys" inputmode="numeric" placeholder="120" min="40" max="260"
+                                class="w-full px-3 py-3 text-lg font-semibold text-center rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                        </div>
+                        <div>
+                            <label for="bpDia" class="block text-sm font-medium text-slate-600 mb-1">ตัวล่าง (DIA)</label>
+                            <input type="number" id="bpDia" inputmode="numeric" placeholder="80" min="20" max="160"
+                                class="w-full px-3 py-3 text-lg font-semibold text-center rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                        </div>
+                        <div>
+                            <label for="pulse" class="block text-sm font-medium text-slate-600 mb-1">ชีพจร <span class="text-xs text-slate-400">(ไม่บังคับ)</span></label>
+                            <input type="number" id="pulse" inputmode="numeric" placeholder="75" min="30" max="220"
+                                class="w-full px-3 py-3 text-lg font-semibold text-center rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SpO2 & Temperature Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="spo2" class="block font-heading font-semibold text-base text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                                ออกซิเจน (%)
+                            </label>
+                            <div class="relative">
+                                <input type="number" id="spo2" inputmode="numeric" placeholder="98" min="50" max="100"
+                                    class="w-full pl-3.5 pr-9 py-3 text-lg font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">%</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="temp" class="block font-heading font-semibold text-base text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                อุณหภูมิ (°C)
+                            </label>
+                            <div class="relative">
+                                <input type="number" step="0.1" id="temp" inputmode="decimal" placeholder="36.6" min="32" max="43"
+                                    class="w-full pl-3.5 pr-9 py-3 text-lg font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">°C</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bile Bag Volume & Appearance Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-4">
+                    <div>
+                        <label for="bileVolume" class="block font-heading font-semibold text-base text-slate-700 mb-1.5 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+                            ปริมาณถุงน้ำดี (mL / cc)
+                        </label>
+                        <div class="relative">
+                            <input type="number" id="bileVolume" inputmode="numeric" placeholder="เช่น 150" min="0" max="5000"
+                                class="w-full pl-4 pr-14 py-3 text-lg font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+                            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-medium">mL</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-sm font-semibold text-slate-600 mb-2">ลักษณะ / สีของน้ำดี</span>
+                        <div id="bileColorChips" class="grid grid-cols-2 gap-2.5">
+                            <button type="button" data-color="เหลือง/เขียวปกติ"
+                                class="bile-chip min-h-[46px] px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition flex items-center justify-center gap-1.5 border-teal-600 bg-teal-50 text-teal-800">
+                                <span class="w-3 h-3 rounded-full bg-lime-500 shrink-0"></span>
+                                เหลือง/เขียวปกติ
+                            </button>
+                            <button type="button" data-color="สีเข้ม/น้ำตาล"
+                                class="bile-chip min-h-[46px] px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition flex items-center justify-center gap-1.5 border-slate-200 bg-white text-slate-600">
+                                <span class="w-3 h-3 rounded-full bg-amber-800 shrink-0"></span>
+                                สีเข้ม/น้ำตาล
+                            </button>
+                            <button type="button" data-color="ขุ่น/มีตะกอน"
+                                class="bile-chip min-h-[46px] px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition flex items-center justify-center gap-1.5 border-slate-200 bg-white text-slate-600">
+                                <span class="w-3 h-3 rounded-full bg-amber-400 shrink-0"></span>
+                                ขุ่น/มีตะกอน
+                            </button>
+                            <button type="button" data-color="ปนเลือด"
+                                class="bile-chip min-h-[46px] px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition flex items-center justify-center gap-1.5 border-slate-200 bg-white text-slate-600">
+                                <span class="w-3 h-3 rounded-full bg-red-600 shrink-0"></span>
+                                ปนเลือด
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notes Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <label for="notes" class="block font-heading font-semibold text-base text-slate-700 mb-1.5">
+                        หมายเหตุเพิ่มเติม / อาการที่พบ
+                    </label>
+                    <textarea id="notes" rows="2" placeholder="เช่น มีอาการหนาวสั่น ปวดท้อง สายระบายรั่วซึม ทานอาหารได้ดี..."
+                        class="w-full px-3.5 py-2.5 text-base rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit"
+                    class="w-full min-h-[54px] bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-heading font-semibold text-lg rounded-2xl shadow-md shadow-teal-600/20 transition flex items-center justify-center gap-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    บันทึกข้อมูล
+                </button>
+            </form>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: ประวัติ & สรุป (HISTORY)                           -->
+        <!-- ========================================================= -->
+        <section id="tab-history" class="hidden space-y-4">
+
+            <!-- Today's Summary Card -->
+            <div class="bg-gradient-to-br from-teal-700 to-teal-600 text-white rounded-2xl p-4 shadow-md">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-heading font-semibold text-lg">สรุปข้อมูลวันนี้</h2>
+                    <span id="todayDateLabel" class="text-xs bg-white/20 px-2.5 py-1 rounded-full">วันนี้</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3">
+                        <p class="text-xs text-teal-100">ความดันล่าสุด</p>
+                        <p id="sumLatestBP" class="font-heading font-bold text-xl mt-0.5">-- / --</p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3">
+                        <p class="text-xs text-teal-100">ยอดรวมน้ำดีวันนี้</p>
+                        <p id="sumTodayBile" class="font-heading font-bold text-xl mt-0.5">0 <span class="text-sm font-normal">mL</span></p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3">
+                        <p class="text-xs text-teal-100">ออกซิเจนล่าสุด (SpO2)</p>
+                        <p id="sumLatestSpO2" class="font-heading font-bold text-xl mt-0.5">-- %</p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3">
+                        <p class="text-xs text-teal-100">อุณหภูมิล่าสุด</p>
+                        <p id="sumLatestTemp" class="font-heading font-bold text-xl mt-0.5">-- °C</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons: Copy for LINE & Export CSV -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="copyLineBtn" type="button"
+                    class="min-h-[48px] bg-[#06C755] hover:bg-[#05b34c] active:scale-[0.98] text-white font-heading font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 px-3">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                    </svg>
+                    คัดลอกส่ง LINE
+                </button>
+                <button id="exportCsvBtn" type="button"
+                    class="min-h-[48px] bg-white hover:bg-slate-50 active:scale-[0.98] text-teal-700 border border-teal-200 font-heading font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 px-3">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    ดาวน์โหลด CSV
+                </button>
+            </div>
+
+            <!-- Sample Data Notice Banner (Visible only if sample records exist) -->
+            <div id="sampleBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                <p class="text-xs text-amber-800 font-medium">กำลังแสดงข้อมูลตัวอย่างเริ่มต้น เพื่อให้เห็นภาพการใช้งาน</p>
+                <button id="clearSampleBtn" type="button"
+                    class="shrink-0 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg transition">
+                    ล้างข้อมูลตัวอย่าง
+                </button>
+            </div>
+
+            <!-- Date Range Filter Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                <button type="button" data-filter="all" class="filter-pill min-h-[40px] px-4 py-1.5 rounded-full text-sm font-semibold bg-teal-600 text-white shrink-0 transition">ทั้งหมด</button>
+                <button type="button" data-filter="today" class="filter-pill min-h-[40px] px-4 py-1.5 rounded-full text-sm font-semibold bg-white text-slate-600 border border-slate-200 shrink-0 transition">วันนี้</button>
+                <button type="button" data-filter="7d" class="filter-pill min-h-[40px] px-4 py-1.5 rounded-full text-sm font-semibold bg-white text-slate-600 border border-slate-200 shrink-0 transition">7 วันล่าสุด</button>
+                <button type="button" data-filter="30d" class="filter-pill min-h-[40px] px-4 py-1.5 rounded-full text-sm font-semibold bg-white text-slate-600 border border-slate-200 shrink-0 transition">30 วันล่าสุด</button>
+            </div>
+
+            <!-- History List -->
+            <div id="historyList" class="space-y-3">
+                <!-- Records will be dynamically injected here -->
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: กราฟแนวโน้ม (CHARTS)                              -->
+        <!-- ========================================================= -->
+        <section id="tab-charts" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <h2 class="font-heading font-semibold text-base text-slate-800 mb-1">ความดันโลหิต (mmHg)</h2>
+                <p class="text-xs text-slate-400 mb-3">เปรียบเทียบค่าตัวบน (SYS) และตัวล่าง (DIA)</p>
+                <div class="relative h-60 w-full">
+                    <canvas id="bpChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <h2 class="font-heading font-semibold text-base text-slate-800 mb-1">อุณหภูมิ (°C) & ออกซิเจน (SpO2 %)</h2>
+                <p class="text-xs text-slate-400 mb-3">ติดตามภาวะไข้และระดับออกซิเจนในเลือด</p>
+                <div class="relative h-60 w-full">
+                    <canvas id="tempSpo2Chart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <h2 class="font-heading font-semibold text-base text-slate-800 mb-1">ปริมาณน้ำดีรวมรายวัน (mL / วัน)</h2>
+                <p class="text-xs text-slate-400 mb-3">ยอดรวมปริมาณถุงน้ำดีในแต่ละวันเพื่อช่วยแพทย์ประเมิน</p>
+                <div class="relative h-60 w-full">
+                    <canvas id="bileChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+        <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
+            <button type="button" data-tab="record" class="nav-btn flex flex-col items-center justify-center gap-1 text-teal-600 font-semibold transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="text-xs">บันทึกค่า</span>
+            </button>
+            <button type="button" data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                </svg>
+                <span class="text-xs">ประวัติ & สรุป</span>
+            </button>
+            <button type="button" data-tab="charts" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                </svg>
+                <span class="text-xs">กราฟแนวโน้ม</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Custom Modal: Edit Patient Name -->
+    <div id="patientModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <h3 class="font-heading font-semibold text-lg text-slate-800">แก้ไขชื่อผู้ป่วย</h3>
+            <input type="text" id="patientNameInput" placeholder="ระบุชื่อ-นามสกุลผู้ป่วย"
+                class="w-full px-4 py-3 text-base rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none">
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button id="cancelPatientBtn" type="button" class="min-h-[44px] rounded-xl border border-slate-200 text-slate-600 font-semibold">ยกเลิก</button>
+                <button id="savePatientBtn" type="button" class="min-h-[44px] rounded-xl bg-teal-600 text-white font-semibold">บันทึกชื่อ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal: Confirm Action (Delete / Clear Sample) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <h3 id="confirmTitle" class="font-heading font-semibold text-lg text-slate-800">ยืนยันการลบ</h3>
+            <p id="confirmMessage" class="text-sm text-slate-600">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button id="confirmCancelBtn" type="button" class="min-h-[44px] rounded-xl border border-slate-200 text-slate-600 font-semibold">ยกเลิก</button>
+                <button id="confirmOkBtn" type="button" class="min-h-[44px] rounded-xl bg-rose-600 text-white font-semibold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
+        บันทึกข้อมูลเรียบร้อย
+    </div>
+
+    <!-- Application Logic with Firebase Firestore Persistence -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================
+        // 1. STATE & CONFIGURATION
+        // =========================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'patient-vitals-tracker';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let useCloud = false;
+
+        let patientName = "คุณสมชาย ใจดี";
+        let records = [];
+        let selectedBileColor = "เหลือง/เขียวปกติ";
+        let currentFilter = "all";
+        let confirmCallback = null;
+
+        // Chart instances
+        let bpChartInst = null;
+        let tempSpo2ChartInst = null;
+        let bileChartInst = null;
+
+        // =========================================================
+        // 2. SAMPLE DATA GENERATOR
+        // =========================================================
+        function createSampleRecords() {
+            const now = new Date();
+            const fmtOffset = (hoursAgo) => {
+                const d = new Date(now.getTime() - hoursAgo * 3600 * 1000);
+                return toLocalDateTimeInput(d);
+            };
+            return [
+                {
+                    id: 'sample-1',
+                    dateTime: fmtOffset(2),
+                    bpSys: 124,
+                    bpDia: 78,
+                    pulse: 74,
+                    spo2: 98,
+                    temp: 36.7,
+                    bileVolume: 120,
+                    bileColor: 'เหลือง/เขียวปกติ',
+                    notes: 'อาการทั่วไปดี ทานข้าวต้มได้',
+                    isSample: true
+                },
+                {
+                    id: 'sample-2',
+                    dateTime: fmtOffset(8),
+                    bpSys: 136,
+                    bpDia: 85,
+                    pulse: 82,
+                    spo2: 97,
+                    temp: 37.6,
+                    bileVolume: 145,
+                    bileColor: 'สีเข้ม/น้ำตาล',
+                    notes: 'มีไข้ต่ำๆ เช็ดตัวลดไข้แล้ว',
+                    isSample: true
+                },
+                {
+                    id: 'sample-3',
+                    dateTime: fmtOffset(26),
+                    bpSys: 144,
+                    bpDia: 92,
+                    pulse: 88,
+                    spo2: 96,
+                    temp: 38.2,
+                    bileVolume: 180,
+                    bileColor: 'ขุ่น/มีตะกอน',
+                    notes: 'มีอาการหนาวสั่นเล็กน้อย แจ้งพยาบาลแล้ว',
+                    isSample: true
+                },
+                {
+                    id: 'sample-4',
+                    dateTime: fmtOffset(48),
+                    bpSys: 118,
+                    bpDia: 74,
+                    pulse: 72,
+                    spo2: 99,
+                    temp: 36.5,
+                    bileVolume: 210,
+                    bileColor: 'เหลือง/เขียวปกติ',
+                    notes: 'พักผ่อนได้ดี สายระบายปกติ',
+                    isSample: true
+                }
+            ];
+        }
+
+        // =========================================================
+        // 3. HELPER UTILITIES
+        // =========================================================
+        function toLocalDateTimeInput(date) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        }
+
+        function formatThaiDateTime(dtStr) {
+            if (!dtStr) return '-';
+            const d = new Date(dtStr);
+            if (isNaN(d)) return dtStr;
+            return d.toLocaleDateString('th-TH', {
+                day: 'numeric',
+                month: 'short',
+                year: '2-digit'
+            }) + ' ' + d.toLocaleTimeString('th-TH', {
+                hour: '2-digit',
+                minute: '2-digit'
+            }) + ' น.';
+        }
+
+        function getDateKey(dtStr) {
+            if (!dtStr) return '';
+            return dtStr.slice(0, 10); // YYYY-MM-DD
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        // Evaluate clinical alert level based on basic reference thresholds
+        function evaluateStatus(rec) {
+            const dangerReasons = [];
+            const warnReasons = [];
+
+            const sys = Number(rec.bpSys);
+            const dia = Number(rec.bpDia);
+            const spo2 = Number(rec.spo2);
+            const temp = Number(rec.temp);
+            const color = rec.bileColor || '';
+
+            // Temperature
+            if (!isNaN(temp) && rec.temp !== '' && rec.temp !== null) {
+                if (temp >= 38.0) dangerReasons.push(`ไข้สูง (${temp}°C)`);
+                else if (temp >= 37.5) warnReasons.push(`ไข้ต่ำ (${temp}°C)`);
+            }
+
+            // SpO2
+            if (!isNaN(spo2) && rec.spo2 !== '' && rec.spo2 !== null) {
+                if (spo2 < 95) dangerReasons.push(`ออกซิเจนต่ำ (${spo2}%)`);
+                else if (spo2 === 95) warnReasons.push(`ออกซิเจนค่อนข้างต่ำ (${spo2}%)`);
+            }
+
+            // Blood Pressure
+            if (!isNaN(sys) && rec.bpSys !== '' && rec.bpSys !== null) {
+                if (sys >= 140 || sys < 90) dangerReasons.push(`ความดันตัวบนผิดปกติ (${sys})`);
+                else if (sys >= 130) warnReasons.push(`ความดันตัวบนเริ่มสูง (${sys})`);
+            }
+            if (!isNaN(dia) && rec.bpDia !== '' && rec.bpDia !== null) {
+                if (dia >= 90 || dia < 60) dangerReasons.push(`ความดันตัวล่างผิดปกติ (${dia})`);
+                else if (dia >= 85) warnReasons.push(`ความดันตัวล่างเริ่มสูง (${dia})`);
+            }
+
+            // Bile Color
+            if (color === 'ปนเลือด' || color === 'ขุ่น/มีตะกอน') {
+                dangerReasons.push(`น้ำดี${color}`);
+            } else if (color === 'สีเข้ม/น้ำตาล') {
+                warnReasons.push(`น้ำดี${color}`);
+            }
+
+            if (dangerReasons.length > 0) {
+                return {
+                    level: 'danger',
+                    label: 'ผิดปกติ ควรปรึกษาแพทย์',
+                    reasons: dangerReasons
+                };
+            }
+            if (warnReasons.length > 0) {
+                return {
+                    level: 'warning',
+                    label: 'ควรเฝ้าระวัง',
+                    reasons: warnReasons
+                };
+            }
+            return {
+                level: 'normal',
+                label: 'ปกติ',
+                reasons: []
+            };
+        }
+
+        // =========================================================
+        // 4. FIREBASE INITIALIZATION & DATA SYNC
+        // =========================================================
+        async function initStorage() {
+            const syncDot = document.getElementById('syncDot');
+            const syncText = document.getElementById('syncText');
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    currentUser = auth.currentUser;
+                    if (currentUser) {
+                        useCloud = true;
+                        syncDot.className = "w-2 h-2 rounded-full bg-emerald-300";
+                        syncText.textContent = "บันทึกออนไลน์";
+                        await loadProfileFromCloud();
+                        subscribeRecordsFromCloud();
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error("Cloud init error:", err);
+            }
+
+            // Fallback to in-memory with sample data if cloud config isn't present
+            syncDot.className = "w-2 h-2 rounded-full bg-amber-300";
+            syncText.textContent = "โหมดใช้งานชั่วคราว";
+            records = createSampleRecords();
+            renderAll();
+        }
+
+        async function loadProfileFromCloud() {
+            if (!currentUser || !db) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'patient');
+                const snap = await getDoc(profileRef);
+                if (snap.exists() && snap.data().name) {
+                    patientName = snap.data().name;
+                    document.getElementById('headerPatientName').textContent = patientName;
+                }
+            } catch (err) {
+                console.error("Load profile error:", err);
+            }
+        }
+
+        async function savePatientNameToCloud(newName) {
+            patientName = newName;
+            document.getElementById('headerPatientName').textContent = patientName;
+            if (!useCloud || !currentUser || !db) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'patient');
+                await setDoc(profileRef, { name: patientName, updatedAt: Date.now() }, { merge: true });
+            } catch (err) {
+                console.error("Save profile error:", err);
+            }
+        }
+
+        let initialSeedChecked = false;
+        function subscribeRecordsFromCloud() {
+            if (!currentUser || !db) return;
+            const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'vitals');
+            onSnapshot(colRef, async (snapshot) => {
+                const fetched = [];
+                snapshot.forEach((docSnap) => {
+                    fetched.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // Seed sample records once if completely empty on first visit
+                if (fetched.length === 0 && !initialSeedChecked) {
+                    initialSeedChecked = true;
+                    const samples = createSampleRecords();
+                    for (const s of samples) {
+                        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'vitals', s.id);
+                        await setDoc(docRef, s);
+                    }
+                    return;
+                }
+                initialSeedChecked = true;
+
+                records = fetched;
+                renderAll();
+            }, (err) => {
+                console.error("Firestore snapshot error:", err);
+                showToast("ไม่สามารถเชื่อมต่อฐานข้อมูลได้");
+            });
+        }
+
+        async function addRecord(rec) {
+            if (useCloud && currentUser && db) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'vitals', rec.id);
+                    await setDoc(docRef, rec);
+                } catch (err) {
+                    console.error("Save record error:", err);
+                    showToast("เกิดข้อผิดพลาดในการบันทึก");
+                }
+            } else {
+                records.push(rec);
+                renderAll();
+            }
+        }
+
+        async function removeRecord(id) {
+            if (useCloud && currentUser && db) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'vitals', id);
+                    await deleteDoc(docRef);
+                } catch (err) {
+                    console.error("Delete record error:", err);
+                    showToast("เกิดข้อผิดพลาดในการลบ");
+                }
+            } else {
+                records = records.filter(r => r.id !== id);
+                renderAll();
+            }
+        }
+
+        async function clearSampleRecords() {
+            const sampleIds = records.filter(r => r.isSample).map(r => r.id);
+            for (const id of sampleIds) {
+                await removeRecord(id);
+            }
+            showToast("ล้างข้อมูลตัวอย่างเรียบร้อย");
+        }
+
+        // =========================================================
+        // 5. LIVE ALERT EVALUATION ON FORM INPUT
+        // =========================================================
+        function updateLiveAlert() {
+            const draft = {
+                bpSys: document.getElementById('bpSys').value,
+                bpDia: document.getElementById('bpDia').value,
+                spo2: document.getElementById('spo2').value,
+                temp: document.getElementById('temp').value,
+                bileColor: selectedBileColor
+            };
+
+            const status = evaluateStatus(draft);
+            const banner = document.getElementById('liveAlertBanner');
+            const icon = document.getElementById('liveAlertIcon');
+            const title = document.getElementById('liveAlertTitle');
+            const detail = document.getElementById('liveAlertDetail');
+
+            if (status.level === 'danger') {
+                banner.className = "rounded-2xl p-4 border transition-all duration-200 bg-rose-50 border-rose-300 text-rose-900";
+                icon.className = "mt-0.5 shrink-0 text-rose-600";
+                icon.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>`;
+                title.textContent = "แจ้งเตือน: พบค่าผิดปกติ ควรปรึกษาแพทย์";
+                detail.textContent = "พบ: " + status.reasons.join(", ");
+            } else if (status.level === 'warning') {
+                banner.className = "rounded-2xl p-4 border transition-all duration-200 bg-amber-50 border-amber-300 text-amber-900";
+                icon.className = "mt-0.5 shrink-0 text-amber-600";
+                icon.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+                title.textContent = "สถานะเบื้องต้น: ควรเฝ้าระวัง";
+                detail.textContent = "พบ: " + status.reasons.join(", ");
+            } else {
+                banner.className = "rounded-2xl p-4 border transition-all duration-200 bg-emerald-50 border-emerald-200 text-emerald-900";
+                icon.className = "mt-0.5 shrink-0 text-emerald-600";
+                icon.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+                title.textContent = "สถานะเบื้องต้น: ปกติ";
+                detail.textContent = "ค่าที่กรอกอยู่ในเกณฑ์อ้างอิงปกติ";
+            }
+        }
+
+        // =========================================================
+        // 6. RENDERING: SUMMARY, HISTORY & CHARTS
+        // =========================================================
+        function getSortedRecords() {
+            return [...records].sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
+        }
+
+        function renderAll() {
+            renderTodaySummary();
+            renderHistoryList();
+            // Render charts if charts tab is visible
+            if (!document.getElementById('tab-charts').classList.contains('hidden')) {
+                renderCharts();
+            }
+        }
+
+        function renderTodaySummary() {
+            const todayKey = toLocalDateTimeInput(new Date()).slice(0, 10);
+            document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('th-TH', {
+                day: 'numeric', month: 'short', year: 'numeric'
+            });
+
+            const sorted = getSortedRecords();
+            const todayRecords = sorted.filter(r => getDateKey(r.dateTime) === todayKey);
+
+            // Sum today's bile volume
+            const totalBileToday = todayRecords.reduce((sum, r) => sum + (Number(r.bileVolume) || 0), 0);
+            document.getElementById('sumTodayBile').innerHTML = `${totalBileToday.toLocaleString()} <span class="text-sm font-normal">mL</span>`;
+
+            // Latest values (prefer today, fallback to latest overall)
+            const latest = todayRecords[0] || sorted[0];
+            if (latest) {
+                document.getElementById('sumLatestBP').textContent = (latest.bpSys && latest.bpDia) ? `${latest.bpSys} / ${latest.bpDia}` : '-- / --';
+                document.getElementById('sumLatestSpO2').textContent = latest.spo2 ? `${latest.spo2} %` : '-- %';
+                document.getElementById('sumLatestTemp').textContent = latest.temp ? `${latest.temp} °C` : '-- °C';
+            } else {
+                document.getElementById('sumLatestBP').textContent = '-- / --';
+                document.getElementById('sumLatestSpO2').textContent = '-- %';
+                document.getElementById('sumLatestTemp').textContent = '-- °C';
+            }
+
+            // Toggle Sample Banner
+            const hasSample = records.some(r => r.isSample);
+            document.getElementById('sampleBanner').classList.toggle('hidden', !hasSample);
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('historyList');
+            const sorted = getSortedRecords();
+            const now = new Date();
+            const todayKey = toLocalDateTimeInput(now).slice(0, 10);
+
+            const filtered = sorted.filter(r => {
+                if (currentFilter === 'all') return true;
+                const d = new Date(r.dateTime);
+                if (currentFilter === 'today') return getDateKey(r.dateTime) === todayKey;
+                const diffDays = (now - d) / (1000 * 3600 * 24);
+                if (currentFilter === '7d') return diffDays <= 7;
+                if (currentFilter === '30d') return diffDays <= 30;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
+                        <p class="text-slate-400 font-medium">ยังไม่มีข้อมูลบันทึกในช่วงเวลานี้</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(r => {
+                const st = evaluateStatus(r);
+                const badgeClass = st.level === 'danger'
+                    ? 'bg-rose-100 text-rose-800 border-rose-200'
+                    : st.level === 'warning'
+                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+
+                return `
+                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-heading font-semibold text-sm text-slate-700">${formatThaiDateTime(r.dateTime)}</span>
+                                ${r.isSample ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">ตัวอย่าง</span>' : ''}
+                            </div>
+                            <span class="inline-block mt-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badgeClass}">
+                                ${st.label}
+                            </span>
+                        </div>
+                        <button type="button" data-delete-id="${r.id}" class="delete-rec-btn p-2 -mr-1 text-slate-400 hover:text-rose-600 rounded-xl transition" aria-label="ลบรายการ">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div class="bg-slate-50 rounded-xl p-2.5">
+                            <span class="text-xs text-slate-400 block">ความดัน / ชีพจร</span>
+                            <span class="font-semibold text-slate-800 text-base">${r.bpSys || '-'} / ${r.bpDia || '-'}</span>
+                            ${r.pulse ? `<span class="text-xs text-slate-500 ml-1">(${r.pulse} bpm)</span>` : ''}
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-2.5">
+                            <span class="text-xs text-slate-400 block">ออกซิเจน / อุณหภูมิ</span>
+                            <span class="font-semibold text-slate-800 text-base">${r.spo2 || '-'}%</span>
+                            <span class="text-slate-300 mx-1">|</span>
+                            <span class="font-semibold text-slate-800 text-base">${r.temp || '-'}°C</span>
+                        </div>
+                        <div class="col-span-2 bg-teal-50/60 rounded-xl p-2.5 flex items-center justify-between">
+                            <div>
+                                <span class="text-xs text-teal-700 block">ถุงน้ำดี</span>
+                                <span class="font-semibold text-teal-900 text-base">${r.bileVolume !== '' && r.bileVolume !== null ? r.bileVolume + ' mL' : '-'}</span>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-teal-100">
+                                ${r.bileColor || '-'}
+                            </span>
+                        </div>
+                    </div>
+
+                    ${r.notes ? `<p class="text-sm text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border-l-4 border-teal-400">${escapeHtml(r.notes)}</p>` : ''}
+                </article>`;
+            }).join('');
+
+            // Attach delete button listeners
+            container.querySelectorAll('.delete-rec-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.deleteId;
+                    openConfirmModal('ยืนยันการลบข้อมูล', 'คุณต้องการลบรายการบันทึกนี้ใช่หรือไม่?', async () => {
+                        await removeRecord(id);
+                        showToast('ลบรายการเรียบร้อย');
+                    });
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function renderCharts() {
+            // Sort chronologically (oldest -> newest) for charts
+            const chrono = [...records].sort((a, b) => new Date(a.dateTime) - new Date(b.dateTime)).slice(-14);
+            const labels = chrono.map(r => {
+                const d = new Date(r.dateTime);
+                return `${d.getDate()}/${d.getMonth()+1} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+            });
+
+            // 1. BP Chart
+            const bpCtx = document.getElementById('bpChart').getContext('2d');
+            if (bpChartInst) bpChartInst.destroy();
+            bpChartInst = new Chart(bpCtx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'ตัวบน (SYS)',
+                            data: chrono.map(r => r.bpSys ? Number(r.bpSys) : null),
+                            borderColor: '#e11d48',
+                            backgroundColor: 'rgba(225, 29, 72, 0.1)',
+                            tension: 0.3,
+                            pointRadius: 4
+                        },
+                        {
+                            label: 'ตัวล่าง (DIA)',
+                            data: chrono.map(r => r.bpDia ? Number(r.bpDia) : null),
+                            borderColor: '#0d9488',
+                            backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                            tension: 0.3,
+                            pointRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { x: { ticks: { maxRotation: 45, font: { size: 10 } } } }
+                }
+            });
+
+            // 2. Temp & SpO2 Dual Axis Chart
+            const tsCtx = document.getElementById('tempSpo2Chart').getContext('2d');
+            if (tempSpo2ChartInst) tempSpo2ChartInst.destroy();
+            tempSpo2ChartInst = new Chart(tsCtx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'อุณหภูมิ (°C)',
+                            data: chrono.map(r => r.temp ? Number(r.temp) : null),
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            yAxisID: 'yTemp',
+                            tension: 0.3,
+                            pointRadius: 4
+                        },
+                        {
+                            label: 'ออกซิเจน (%)',
+                            data: chrono.map(r => r.spo2 ? Number(r.spo2) : null),
+                            borderColor: '#0284c7',
+                            backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                            yAxisID: 'ySpo2',
+                            tension: 0.3,
+                            pointRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: {
+                        x: { ticks: { maxRotation: 45, font: { size: 10 } } },
+                        yTemp: {
+                            type: 'linear',
+                            position: 'left',
+                            suggestedMin: 35.5,
+                            suggestedMax: 39.5,
+                            title: { display: true, text: '°C' }
+                        },
+                        ySpo2: {
+                            type: 'linear',
+                            position: 'right',
+                            suggestedMin: 90,
+                            suggestedMax: 100,
+                            grid: { drawOnChartArea: false },
+                            title: { display: true, text: '%' }
+                        }
+                    }
+                }
+            });
+
+            // 3. Daily Total Bile Volume Bar Chart
+            const dailyMap = {};
+            chrono.forEach(r => {
+                const day = getDateKey(r.dateTime);
+                if (!day) return;
+                dailyMap[day] = (dailyMap[day] || 0) + (Number(r.bileVolume) || 0);
+            });
+            const dayKeys = Object.keys(dailyMap).sort();
+            const dayLabels = dayKeys.map(k => {
+                const [y, m, d] = k.split('-');
+                return `${Number(d)}/${Number(m)}`;
+            });
+
+            const bileCtx = document.getElementById('bileChart').getContext('2d');
+            if (bileChartInst) bileChartInst.destroy();
+            bileChartInst = new Chart(bileCtx, {
+                type: 'bar',
+                data: {
+                    labels: dayLabels,
+                    datasets: [{
+                        label: 'ปริมาณน้ำดีรวม (mL)',
+                        data: dayKeys.map(k => dailyMap[k]),
+                        backgroundColor: '#14b8a6',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // =========================================================
+        // 7. EXPORT: COPY FOR LINE & DOWNLOAD CSV (UTF-8 BOM)
+        // =========================================================
+        function copySummaryForLine() {
+            const sorted = getSortedRecords();
+            if (sorted.length === 0) {
+                showToast("ยังไม่มีข้อมูลสำหรับคัดลอก");
+                return;
+            }
+            const todayKey = toLocalDateTimeInput(new Date()).slice(0, 10);
+            const todayRecs = sorted.filter(r => getDateKey(r.dateTime) === todayKey);
+            const latest = todayRecs[0] || sorted[0];
+            const totalBileToday = todayRecs.reduce((s, r) => s + (Number(r.bileVolume) || 0), 0);
+            const st = evaluateStatus(latest);
+
+            const text = [
+                `📋 สรุปอาการผู้ป่วย: ${patientName}`,
+                `🕒 ล่าสุด: ${formatThaiDateTime(latest.dateTime)}`,
+                `❤️ ความดัน: ${latest.bpSys || '-'}/${latest.bpDia || '-'} mmHg` + (latest.pulse ? ` (ชีพจร ${latest.pulse} bpm)` : ''),
+                `💧 ออกซิเจน (SpO2): ${latest.spo2 || '-'}%`,
+                `🌡️ อุณหภูมิ: ${latest.temp || '-'} °C`,
+                `🧪 น้ำดีล่าสุด: ${latest.bileVolume || 0} mL (${latest.bileColor || '-'})`,
+                `📊 ยอดรวมน้ำดีวันนี้: ${totalBileToday} mL`,
+                `📌 สถานะเบื้องต้น: ${st.label}`,
+                latest.notes ? `📝 หมายเหตุ: ${latest.notes}` : ''
+            ].filter(Boolean).join('\n');
+
+            // Use execCommand('copy') for reliable iFrame clipboard support
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast("คัดลอกสรุปส่ง LINE แล้ว");
+            } catch (e) {
+                showToast("ไม่สามารถคัดลอกได้ กรุณาลองใหม่");
+            }
+            document.body.removeChild(ta);
+        }
+
+        function downloadCSV() {
+            const sorted = getSortedRecords();
+            if (sorted.length === 0) {
+                showToast("ยังไม่มีข้อมูลสำหรับดาวน์โหลด");
+                return;
+            }
+            const headers = ['ผู้ป่วย', 'วันเวลา', 'ความดันตัวบน(mmHg)', 'ความดันตัวล่าง(mmHg)', 'ชีพจร(bpm)', 'ออกซิเจน(%)', 'อุณหภูมิ(C)', 'ปริมาณน้ำดี(mL)', 'ลักษณะน้ำดี', 'สถานะเบื้องต้น', 'หมายเหตุ'];
+            const rows = sorted.map(r => {
+                const st = evaluateStatus(r);
+                return [
+                    patientName,
+                    formatThaiDateTime(r.dateTime),
+                    r.bpSys ?? '',
+                    r.bpDia ?? '',
+                    r.pulse ?? '',
+                    r.spo2 ?? '',
+                    r.temp ?? '',
+                    r.bileVolume ?? '',
+                    r.bileColor ?? '',
+                    st.label,
+                    (r.notes || '').replace(/\n/g, ' ')
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+            });
+
+            // Add UTF-8 BOM (\uFEFF) so Thai characters open cleanly in Excel
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `บันทึกผู้ป่วย_${toLocalDateTimeInput(new Date()).slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("ดาวน์โหลดไฟล์ CSV เรียบร้อย");
+        }
+
+        // =========================================================
+        // 8. UI INTERACTIONS & EVENT LISTENERS
+        // =========================================================
+        function openConfirmModal(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = msg;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        function switchTab(tabName) {
+            ['record', 'history', 'charts'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+            });
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.classList.toggle('text-teal-600', active);
+                btn.classList.toggle('font-semibold', active);
+                btn.classList.toggle('text-slate-400', !active);
+                btn.classList.toggle('font-medium', !active);
+            });
+            if (tabName === 'charts') {
+                setTimeout(renderCharts, 50);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Set default current date & time
+            document.getElementById('recordDateTime').value = toLocalDateTimeInput(new Date());
+
+            // Bottom Navigation
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // Bile Color Chips
+            document.querySelectorAll('.bile-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    selectedBileColor = chip.dataset.color;
+                    document.querySelectorAll('.bile-chip').forEach(c => {
+                        const isSel = c === chip;
+                        c.classList.toggle('border-teal-600', isSel);
+                        c.classList.toggle('bg-teal-50', isSel);
+                        c.classList.toggle('text-teal-800', isSel);
+                        c.classList.toggle('border-slate-200', !isSel);
+                        c.classList.toggle('bg-white', !isSel);
+                        c.classList.toggle('text-slate-600', !isSel);
+                    });
+                    updateLiveAlert();
+                });
+            });
+
+            // Live alert updates on input
+            ['bpSys', 'bpDia', 'spo2', 'temp'].forEach(id => {
+                document.getElementById(id).addEventListener('input', updateLiveAlert);
+            });
+
+            // Form Submission
+            document.getElementById('vitalsForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const dt = document.getElementById('recordDateTime').value;
+                const bpSys = document.getElementById('bpSys').value;
+                const bpDia = document.getElementById('bpDia').value;
+                const pulse = document.getElementById('pulse').value;
+                const spo2 = document.getElementById('spo2').value;
+                const temp = document.getElementById('temp').value;
+                const bileVolume = document.getElementById('bileVolume').value;
+                const notes = document.getElementById('notes').value.trim();
+
+                if (!bpSys && !bpDia && !spo2 && !temp && !bileVolume) {
+                    showToast("กรุณากรอกข้อมูลอย่างน้อย 1 รายการ");
+                    return;
+                }
+
+                const newRec = {
+                    id: 'rec-' + Date.now(),
+                    dateTime: dt || toLocalDateTimeInput(new Date()),
+                    bpSys: bpSys ? Number(bpSys) : '',
+                    bpDia: bpDia ? Number(bpDia) : '',
+                    pulse: pulse ? Number(pulse) : '',
+                    spo2: spo2 ? Number(spo2) : '',
+                    temp: temp ? Number(temp) : '',
+                    bileVolume: bileVolume ? Number(bileVolume) : 0,
+                    bileColor: selectedBileColor,
+                    notes,
+                    isSample: false
+                };
+
+                await addRecord(newRec);
+
+                // Reset form fields and refresh timestamp
+                document.getElementById('vitalsForm').reset();
+                document.getElementById('recordDateTime').value = toLocalDateTimeInput(new Date());
+                document.querySelector('.bile-chip[data-color="เหลือง/เขียวปกติ"]').click();
+                updateLiveAlert();
+
+                showToast("บันทึกข้อมูลเรียบร้อยแล้ว");
+                switchTab('history');
+            });
+
+            // Filter Pills
+            document.querySelectorAll('.filter-pill').forEach(pill => {
+                pill.addEventListener('click', () => {
+                    currentFilter = pill.dataset.filter;
+                    document.querySelectorAll('.filter-pill').forEach(p => {
+                        const active = p === pill;
+                        p.classList.toggle('bg-teal-600', active);
+                        p.classList.toggle('text-white', active);
+                        p.classList.toggle('bg-white', !active);
+                        p.classList.toggle('text-slate-600', !active);
+                        p.classList.toggle('border', !active);
+                        p.classList.toggle('border-slate-200', !active);
+                    });
+                    renderHistoryList();
+                });
+            });
+
+            // Patient Name Modal
+            const pModal = document.getElementById('patientModal');
+            const pInput = document.getElementById('patientNameInput');
+            document.getElementById('editPatientBtn').addEventListener('click', () => {
+                pInput.value = patientName;
+                pModal.classList.remove('hidden');
+                pInput.focus();
+            });
+            document.getElementById('cancelPatientBtn').addEventListener('click', () => pModal.classList.add('hidden'));
+            document.getElementById('savePatientBtn').addEventListener('click', async () => {
+                const val = pInput.value.trim();
+                if (val) {
+                    await savePatientNameToCloud(val);
+                    showToast("บันทึกชื่อผู้ป่วยแล้ว");
+                }
+                pModal.classList.add('hidden');
+            });
+
+            // Confirm Modal
+            document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+            document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+                if (confirmCallback) await confirmCallback();
+                closeConfirmModal();
+            });
+
+            // Export & Sample Clear Buttons
+            document.getElementById('copyLineBtn').addEventListener('click', copySummaryForLine);
+            document.getElementById('exportCsvBtn').addEventListener('click', downloadCSV);
+            document.getElementById('clearSampleBtn').addEventListener('click', () => {
+                openConfirmModal('ล้างข้อมูลตัวอย่าง', 'ต้องการลบข้อมูลตัวอย่างทั้งหมดเพื่อเริ่มบันทึกข้อมูลจริงใช่หรือไม่?', clearSampleRecords);
+            });
+
+            // Initialize Cloud Storage / App Data
+            initStorage();
+        });
+    </script>
+</body>
+</html>
